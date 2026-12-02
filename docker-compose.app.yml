@@ -44,6 +44,7 @@ services:
       MAIL_USER: ${MAIL_USER:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-noreply@sagant.com}
+      NOTIFICATION_SERVICE_URL: ${NOTIFICATION_SERVICE_URL:-http://host.docker.internal:8081/notify}
       NOTIFICATION_API_KEY: ${NOTIFICATION_API_KEY:?Missing NOTIFICATION_API_KEY}
     extra_hosts:
       - "host.docker.internal:host-gateway"
