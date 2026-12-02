@@ -10,10 +10,10 @@ import java.util.Map;
 @Getter
 public class NotificationRequest {
     @NotBlank(message = "Recipient is mandatory")
-    @Size(max = 30)
+    @Size(max = 100)
     private String recipient;
-    @NotNull(message = "Channel cannot be null")
-    private Channel channel;
+    @NotNull(message = "ChannelType cannot be null")
+    private ChannelType channel;
     @NotBlank(message = "Subject is mandatory")
     @Size(max = 50)
     private String subject;

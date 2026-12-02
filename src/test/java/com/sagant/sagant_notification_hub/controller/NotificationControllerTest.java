@@ -127,7 +127,7 @@ class NotificationControllerTest {
 
     @Test
     void recipientLongerThan30Returns400() throws Exception {
-        assertRejected(sendModified(b -> b.put("recipient", "a".repeat(31))));
+        assertRejected(sendModified(b -> b.put("recipient", "a".repeat(101))));
     }
 
     @Test

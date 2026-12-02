@@ -10,6 +10,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,7 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class NotificationControllerSecurityTest {
 
     private static final String URL = "/api/v1/notifications";
-    private static final String BODY = "{\"recipient\":\"a@b.com\",\"channel\":\"LOG\",\"subject\":\"s\",\"body\":\"b\"}";
+    private static final String BODY = "{\"recipient\":\"a@b.com\",\"channel\":\"LOG\",\"subject\":\"s\",\"body\":\"b\",\"priority\":\"HIGH\"}";
+    private static final String BODY_WITHOUT_PRIORITY = "{\"recipient\":\"a@b.com\",\"channel\":\"LOG\",\"subject\":\"s\",\"body\":\"b\"}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -30,6 +34,7 @@ class NotificationControllerSecurityTest {
     void withoutApiKeyReturns401() throws Exception {
         mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
+        verify(notificationService, never()).processNotification(any());
     }
 
     @Test
@@ -37,6 +42,7 @@ class NotificationControllerSecurityTest {
         mockMvc.perform(post(URL).header("X-API-Key", "wrong")
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
+        verify(notificationService, never()).processNotification(any());
     }
 
     @Test
@@ -44,6 +50,22 @@ class NotificationControllerSecurityTest {
         mockMvc.perform(post(URL).header("X-API-Key", "test-key")
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk());
+        verify(notificationService).processNotification(any());
+    }
+
+    @Test
+    void withValidApiKeyAndMissingPriorityReturns400() throws Exception {
+        mockMvc.perform(post(URL).header("X-API-Key", "test-key")
+                        .contentType(MediaType.APPLICATION_JSON).content(BODY_WITHOUT_PRIORITY))
+                .andExpect(status().isBadRequest());
+        verify(notificationService, never()).processNotification(any());
+    }
+
+    @Test
+    void withValidApiKeyAndEmptyBodyReturns400() throws Exception {
+        mockMvc.perform(post(URL).header("X-API-Key", "test-key")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        verify(notificationService, never()).processNotification(any());
     }
 }
-
