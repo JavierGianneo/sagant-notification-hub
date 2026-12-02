@@ -1,5 +1,5 @@
 package com.sagant.sagant_notification_hub.models;
 
-public enum Channel {
+public enum ChannelType {
     LOG, SERVICE, MAIL
 }

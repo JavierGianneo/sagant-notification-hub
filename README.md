@@ -22,4 +22,5 @@ En primera instancia la idea fue disponsibilizar el endpoint para que pueda ser 
 Por lo que se empezo implementando la logica de recepcion de notificaciones, validacion y autenticacion de la peticion mediante un API Key.
 Asumi que la api seria consimida por otras apis y no por usuarios finales, por lo opta por autenticacion mediante API-KEY.
 
-En la segunda iteracion
+Para encolar las notificaciones en un comienzo habia considerado Kafka pero al no necesitar procesar grandes volumenes ni hacer procesamiento en streaming,
+opte por utilizar RabbitMQ, que es mas sencillo de implementar y mantener. Antes de implementar la logica del consumidor, se testeo que los mensajes lleguen correctamente a la cola.
