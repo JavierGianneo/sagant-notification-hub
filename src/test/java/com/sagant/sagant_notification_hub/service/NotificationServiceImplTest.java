@@ -38,6 +38,21 @@ class NotificationServiceImplTest {
     }
 
     @Test
+    void processNotification_generatesNotificationIdWhenMissing() {
+        NotificationRequest r = request();
+        service.processNotification(r);
+        org.junit.jupiter.api.Assertions.assertNotNull(r.getNotificationId());
+    }
+
+    @Test
+    void processNotification_keepsExistingNotificationId() {
+        NotificationRequest r = request();
+        r.setNotificationId("fixed");
+        service.processNotification(r);
+        org.junit.jupiter.api.Assertions.assertEquals("fixed", r.getNotificationId());
+    }
+
+    @Test
     void processNotification_rabbitFailure_propagates() {
         NotificationRequest r = request();
         doThrow(new AmqpException("down")).when(rabbitTemplate)
