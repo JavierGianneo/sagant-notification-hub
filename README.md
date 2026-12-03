@@ -1,43 +1,96 @@
-Para correr la aplicacion se debe tener Docker Desktop instalado y corriendo.
-Generar un archivo .env en la raiz del proyecto con el siguiente contenido:
+# Sagant Notification Hub
+
+## 1. Precondiciones
+
+- Tener Docker Desktop instalado y corriendo.
+- Crear un archivo `.env` en la raíz del proyecto con el siguiente contenido:
 
 ```bash
-  NOTIFICATION_API_KEY=mi-clave-secreta
-  MAIL_FROM=noreply@sagant.com
-  MAIL_HOST=host.docker.internal
-  MAIL_PORT=1025
-```
-(A efectos practicos de esta prueba tecnica se comparte en este README un ejemplo del archivo .env con variables de entorno, pero en un entorno desarrollo o productivo no se deberian compartir API-KEYs o credenciales)
-
-Luego se debe ejecutar el siguiente comando en la raiz del proyecto:
-```bash
-  docker compose -f docker-compose.app.yml up --build
+NOTIFICATION_API_KEY=mi-clave-secreta
+MAIL_FROM=noreply@sagant.com
+MAIL_HOST=host.docker.internal
+MAIL_PORT=1025
 ```
 
-El siguiente endpoint se encuentra disponible para su consumo
+Nota: a efectos prácticos de esta prueba técnica se comparte un ejemplo del `.env` en este README, pero en un entorno de desarrollo o productivo no se deben compartir API keys ni credenciales.
+
+- Para probar el envío de mails se necesita un servidor SMTP de prueba escuchando en el puerto configurado en `MAIL_PORT`. Se utilizó Mailpit.
+
+
+## 2. Cómo levantar el proyecto
+
+Desde la raíz del proyecto, ejecutar:
 
 ```bash
-  POST http://localhost:8080/api/v1/notifications
+docker compose -f docker-compose.app.yml up --build
 ```
-Con el siguiente body de ejemplo
-```bash
+
+Una vez levantado, está disponible el siguiente endpoint:
+
+```
+POST http://localhost:8080/api/v1/notifications
+```
+
+Ejemplo de body:
+
+```json
 {
-"recipient": "juan@mail.com",
-"channel": "MAIL",
-"subject" : "Test de mail",
-"body": "Prueba con proposito de testeo de funcionamiento de mail",
-"priority": "MEDIUM"
+  "recipient": "juan@mail.com",
+  "channel": "MAIL",
+  "subject": "Test de mail",
+  "body": "Prueba con propósito de testeo de funcionamiento de mail",
+  "priority": "MEDIUM"
 }
 ```
 
+Para verificar las notificaciones fallidas guardadas en la base de datos:
 
-En primera instancia la idea fue disponsibilizar el endpoint para que pueda ser consumido y no bloquear otros equipos de desarrollo.
-Por lo que se empezo implementando la logica de recepcion de notificaciones, validacion y autenticacion de la peticion mediante un API Key.
-Asumi que la api seria consimida por otras apis y no por usuarios finales, por lo opta por autenticacion mediante API-KEY.
+```bash
+docker exec -it sagant-notification-hub psql -U sagant -d notification_hub \
+-c "SELECT notification_id, channel, recipient, error_class, error_message, attempts, status, failed_at FROM failed_notifications ORDER BY failed_at DESC;"
+```
 
-Para encolar las notificaciones en un comienzo habia considerado Kafka pero al no necesitar procesar grandes volumenes ni hacer procesamiento en streaming.
-opte por utilizar RabbitMQ, que es mas sencillo de implementar y mantener. Antes de implementar la logica del consumidor, se testeo que los mensajes lleguen correctamente a la cola.
+Para verificar el contenido de la cola, ingresar a http://localhost:8025/
 
-Al implementar los consumidores se opto por ampliar la longitud del recipiente de la notificacion y se incorporo spring-boot-starter-mail como dependencia.
 
-No se puedieron llevar a cabo las pruebas con Mailhog aparentemente porque esta deprecado, sin evaluar en profundidad opte por probar con Mailpit y se puedo testear con exito.
+## 3. Decisiones de diseño
+
+**Docker.** Se implemento para que ya venga con la base de datos y el servidor de colas, y no tener que instalar nada adicional.
+
+**Orden de implementación.** La idea inicial fue dejar el endpoint disponible cuanto antes para no bloquear a otros equipos de desarrollo. Por eso se empezó por la recepción de notificaciones, su validación y la autenticación de la petición.
+
+**Autenticación por API key.** Se asumió que la API será consumida por otras APIs y no por usuarios finales, por lo que se optó por autenticación mediante API key.
+
+**RabbitMQ en lugar de Kafka.** En un comienzo se consideró Kafka, pero al no necesitar procesar grandes volúmenes ni hacer procesamiento en streaming, se eligió RabbitMQ, que es más sencillo de implementar y mantener. Antes de implementar el consumidor, se comprobó que los mensajes llegaran correctamente a la cola.
+
+**Consumidores y envío de mails.** Al implementar los consumidores se amplió la longitud del campo destinatario de la notificación y se incorporó `spring-boot-starter-mail` como dependencia.
+
+**Mailpit en lugar de MailHog.** No se pudieron hacer pruebas con MailHog por estar deprecado. Como alternativa rapida se probó con Mailpit y funcionó correctamente. Se establecio un timeout para no bloquear la cola.
+
+**Reintentos.** Se implemento mecanismo de reintentos con un maximo de 3.
+
+
+## 4. Trade-off y limitaciones
+
+**Varias decisiones fueron tomadas dentro de la consideracion y el scope de la prueba tecnica, de cara a un MVP o servicio real podrian consdierarse otras opciones como optar por Kafka. 
+-Uso de Kafka dependiendo del volumen de mensajes y la necesidad de procesamiento en streaming.
+-Implementación de un mecanismo de reintentos más sofisticado, como un backoff exponencial o un sistema de colas de reintentos separado. Republicar notificaciones a la DLQ
+-Implementación de un sistema de monitoreo y alertas para notificaciones fallidas, agregar Actuator. Uso de Prometheus o Grafana para monitoreo. 
+-Definir una purga de notificaciones fallidas ej 30 dias.
+-El servicio fue testeado el happy path de cada tipo de notificacion, con mas tiempo hubiera hecho pruebas mas exhaustivas (mas casos, servicios que responden con error, otros servicios de mail etc).
+-Evaluar el termino 'notificaciones fallida', si realmente reprenta una notificación que no se pudo enviar o procesar.
+
+## 5. Consideracion sobre Jakarta EE
+
+Primero siempre se debe evaluar las principales diferencias entre Spring Boot y Jakarta EE.
+En springboot el servidor Tomcat ya se encuentra embebido, mientras que en Jakarta EE se debe configurar un servidor de aplicaciones como Wildfly.
+En primera instancia seria necesario desactivar Tomcat para que no esta dentro de la aplicacion, Jakarte ya tiene su motor de Servlets y podrian conflictuar.
+
+Para el empaquetado de Jakarta EE se genera en formato WAR.
+Se le deberia especificar a Maven que genere un WAR y no JAR.
+
+Jakarta EE necesita un punto de entrada prinicipal o incializador de Servlets. Investigando encontre que es posible hacer que la clase principal SagantNotificationHubApplication extienda de SpringBootServletInitializer.
+
+Otro punto importante es evaluar una posible incompatibilidad de versiones entre Spring Boot y Jakarta EE.
+Springboot 3.x usa el espacio de nombres de jakarta.* pero un servidor mas antiguo basado en javax.* nos podria llevarnos a considerar una version mas antigua de Spring Boot 2.x.
+

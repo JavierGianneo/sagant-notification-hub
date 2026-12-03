@@ -4,6 +4,7 @@ import com.sagant.sagant_notification_hub.config.RabbitConfig;
 import com.sagant.sagant_notification_hub.models.NotificationRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +17,12 @@ public class NotificationConsumer {
 
     @RabbitListener(queues = RabbitConfig.QUEUE)
     public void consume(NotificationRequest request) {
-        log.info("Dispatching notification with subject {}", request.getSubject());
-        dispatcher.dispatch(request);
+        MDC.put("notificationId", String.valueOf(request.getNotificationId()));
+        try {
+            log.info("Dispatching notification with subject {}", request.getSubject());
+            dispatcher.dispatch(request);
+        } finally {
+            MDC.remove("notificationId");
+        }
     }
 }

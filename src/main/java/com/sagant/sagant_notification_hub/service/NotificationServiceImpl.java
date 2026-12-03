@@ -7,6 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.UUID;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -16,7 +18,10 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void processNotification(NotificationRequest request) {
-        log.info("Enqueuing notification with subject {}", request.getSubject());
+        if (request.getNotificationId() == null) {
+            request.setNotificationId(UUID.randomUUID().toString());
+        }
+        log.info("Enqueuing notification {} with subject {}", request.getNotificationId(), request.getSubject());
         rabbitTemplate.convertAndSend(
                 RabbitConfig.EXCHANGE, RabbitConfig.ROUTING_KEY, request);
     }

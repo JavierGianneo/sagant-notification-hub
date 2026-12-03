@@ -74,7 +74,6 @@ class NotificationControllerTest {
         verify(notificationService, never()).processNotification(any());
     }
 
-    // ---------- Caso exitoso ----------
 
     @Test
     void validRequestReturns200AndCallsService() throws Exception {
