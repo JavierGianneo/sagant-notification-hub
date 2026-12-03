@@ -6,6 +6,7 @@ import com.sagant.sagant_notification_hub.repository.FailedNotificationRepositor
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.retry.MessageRecoverer;
 import org.springframework.amqp.rabbit.support.ListenerExecutionFailedException;
@@ -40,7 +41,9 @@ public class FailedNotificationRecoverer implements MessageRecoverer {
             repository.save(toEntity(message, cause));
         } catch (Exception e) {
             log.error("Could not persist failed notification", e);
-        }}
+            throw new AmqpRejectAndDontRequeueException("Persist failed", e);
+        }
+    }
 
     private FailedNotification toEntity(Message message, Throwable cause) {
         Throwable root = cause instanceof ListenerExecutionFailedException && cause.getCause() != null

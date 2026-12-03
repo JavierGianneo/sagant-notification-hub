@@ -74,9 +74,11 @@ Para verificar el contenido de la cola, ingresar a http://localhost:8025/
 
 **Varias decisiones fueron tomadas dentro de la consideracion y el scope de la prueba tecnica, de cara a un MVP o servicio real podrian consdierarse otras opciones como optar por Kafka. 
 -Uso de Kafka dependiendo del volumen de mensajes y la necesidad de procesamiento en streaming.
--Implementación de un mecanismo de reintentos más sofisticado, como un backoff exponencial o un sistema de colas de reintentos separado. Republicar notificaciones a la DLQ
+-Implementación de un mecanismo de reintentos más sofisticado, como un backoff exponencial o un sistema de colas de reintentos separado. 
+-Para evitar que las colas se pierdan al recrear el contenedor, se puede añadir un volumen adicional para RabbitMQ
 -Implementación de un sistema de monitoreo y alertas para notificaciones fallidas, agregar Actuator. Uso de Prometheus o Grafana para monitoreo. 
 -Definir una purga de notificaciones fallidas ej 30 dias.
+-Seguridad: como en caso de fallo la entidad se guarda en una tabla, evaluar caso posibles casos de script-injection
 -El servicio fue testeado el happy path de cada tipo de notificacion, con mas tiempo hubiera hecho pruebas mas exhaustivas (mas casos, servicios que responden con error, otros servicios de mail etc).
 -Evaluar el termino 'notificaciones fallida', si realmente reprenta una notificación que no se pudo enviar o procesar.
 
